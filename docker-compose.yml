@@ -1,0 +1,66 @@
+version: '3.9'
+
+services:
+  redis:
+    image: redis:7.2-alpine
+    container_name: gs-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - gs-network
+
+  monte-carlo:
+    build:
+      context: ./monte-carlo
+      dockerfile: Dockerfile
+    container_name: gs-monte-carlo
+    ports:
+      - "8001:8001"
+    environment:
+      - NUM_SIMULATIONS=10000
+      - CONFIDENCE_LEVELS=0.95,0.99
+      - RISK_FREE_RATE=0.05
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gs-network
+
+  risk-api:
+    build:
+      context: ./risk-api
+      dockerfile: Dockerfile
+    container_name: gs-risk-api
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_REDIS_HOST=redis
+      - SPRING_REDIS_PORT=6379
+      - MONTE_CARLO_URL=http://monte-carlo:8001
+    depends_on:
+      redis:
+        condition: service_healthy
+      monte-carlo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gs-network
+
+networks:
+  gs-network:
+    driver: bridge

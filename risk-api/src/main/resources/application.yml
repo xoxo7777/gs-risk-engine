@@ -1,0 +1,47 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gs-risk-api
+  data:
+    redis:
+      host: ${SPRING_REDIS_HOST:localhost}
+      port: ${SPRING_REDIS_PORT:6379}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+          min-idle: 1
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+monte-carlo:
+  url: ${MONTE_CARLO_URL:http://localhost:8001}
+  timeout-seconds: 30
+
+risk:
+  cache:
+    var-ttl-seconds: 300
+    greeks-ttl-seconds: 300
+  simulation:
+    num-simulations: 10000
+    horizon-days: 1
+
+logging:
+  level:
+    com.jackswn.risk: INFO
+    org.springframework.data.redis: WARN
